@@ -21,7 +21,8 @@ header{background:#fffffff0;backdrop-filter:blur(8px);color:var(--ink);display:f
 .brand small{font:400 13px Sarabun,sans-serif;color:var(--mute)}
 .chip{background:var(--blush);border-radius:999px;padding:4px 12px;font-size:14px;color:var(--ink);white-space:nowrap}
 .chip b{font-size:16px}
-header button.chip{min-height:36px;border:1px solid var(--line);background:#fff}
+header button.chip,header select.chip{min-height:36px;border:1px solid var(--line);background:#fff}
+header select.chip{font:14px Sarabun,sans-serif;max-width:190px}
 .empty{color:var(--mute);text-align:center;padding:40px 16px}
 .pad{padding:12px;display:grid;gap:12px}
 .box{background:var(--card);border-radius:18px;overflow:hidden;box-shadow:var(--shadow)}

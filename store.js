@@ -15,19 +15,39 @@ function beep() {
   try { const o = audio.createOscillator(), g = audio.createGain(); o.frequency.value = 880; g.gain.value = .15; o.connect(g).connect(audio.destination); o.start(); o.stop(audio.currentTime + .25); } catch {}
 }
 
-// ---------- voice alerts: the browser's own Thai text-to-speech, no paid service ----------
-let voiceOn = true;
-try { voiceOn = localStorage.getItem('voice') !== 'off'; } catch {}
+// ---------- voice alerts: the browser's own text-to-speech, no paid service ----------
+// Clearest first: Edge "Natural" (neural, needs internet), Google, Apple Premium/Enhanced. The built-in offline Windows Thai voice is the robotic one.
+let voiceOn = true, pick = '';
+try { voiceOn = localStorage.getItem('voice') !== 'off'; pick = localStorage.getItem('voiceName') || ''; } catch {}
 const canSpeak = 'speechSynthesis' in window;
-function say(text) {
+const rank = v => (/natural|neural/i.test(v.name) ? 8 : 0) + (/online|google/i.test(v.name) ? 4 : 0) + (/premium|enhanced/i.test(v.name) ? 2 : 0) + (v.localService ? 0 : 1);
+const voicesFor = lang => canSpeak ? speechSynthesis.getVoices().filter(v => v.lang.toLowerCase().startsWith(lang)).sort((a, b) => rank(b) - rank(a)) : [];
+const thVoice = () => { const th = voicesFor('th'); return th.find(v => v.name === pick) || th[0]; };
+// "โต๊ะ 3 สั่ง Coke จำนวน 2" -> ["โต๊ะ 3 สั่ง ", "Coke", " จำนวน 2"], so English words get an English voice
+const parts = text => String(text).match(/[A-Za-z][A-Za-z'&.\-]*(?:\s+[A-Za-z][A-Za-z'&.\-]*)*|[^A-Za-z]+/g) || [];
+console.assert(JSON.stringify(parts('โต๊ะ 3 สั่ง Coke Zero จำนวน 2')) === JSON.stringify(['โต๊ะ 3 สั่ง ', 'Coke Zero', ' จำนวน 2']), 'parts self-check failed');
+function say(text, force) {
   beep();
-  if (!voiceOn || !canSpeak) return;
-  const u = new SpeechSynthesisUtterance(String(text).slice(0, 160));
-  u.lang = 'th-TH'; u.rate = .95;
-  const v = speechSynthesis.getVoices().find(v => /^th/i.test(v.lang));
-  if (v) u.voice = v;
-  speechSynthesis.speak(u);  // queued, so several alerts play one after another
+  if (!(voiceOn || force) || !canSpeak) return;
+  const th = thVoice(), en = voicesFor('en')[0];
+  text = String(text).slice(0, 200);
+  for (const p of en ? parts(text) : [text]) {
+    if (!/[\p{L}\p{N}]/u.test(p)) continue;  // skip bits that are only commas or spaces
+    const isEn = en && /[A-Za-z]/.test(p);
+    const u = new SpeechSynthesisUtterance(p.trim());
+    u.lang = isEn ? en.lang : 'th-TH'; u.rate = isEn ? 1 : .9;
+    if (isEn ? en : th) u.voice = isEn ? en : th;
+    speechSynthesis.speak(u);  // queued, so parts and alerts play one after another
+  }
 }
+function drawVoicePick() {
+  const th = voicesFor('th'), cur = thVoice();
+  $('voicePick').hidden = th.length < 2;
+  $('voicePick').innerHTML = th.map(v => `<option value="${esc(v.name)}"${v === cur ? ' selected' : ''}>${esc(v.name.replace(/^Microsoft /, '').replace(/ - Thai.*$/, ''))}${rank(v) >= 4 ? ' (ชัด)' : ''}</option>`).join('');
+}
+if (canSpeak) { speechSynthesis.addEventListener('voiceschanged', drawVoicePick); drawVoicePick(); }
+const voiceSample = 'โต๊ะ 5 สั่งอาหาร ข้าวผัดปู จำนวน 2, Coke จำนวน 1';
+$('voicePick').addEventListener('change', e => { pick = e.target.value; try { localStorage.setItem('voiceName', pick); } catch {} say(voiceSample, true); });
 const tno = id => 'โต๊ะ ' + Number(id);  // "โต๊ะ 5", not "ศูนย์ห้า"
 function drawVoice() {
   $('voice').textContent = canSpeak ? (voiceOn ? 'เสียงพูด: เปิด' : 'เสียงพูด: ปิด') : 'เครื่องนี้พูดไม่ได้';
@@ -40,7 +60,7 @@ let seenO = null, seenC = null, seenT = null;
 async function loadOrders() {
   const { data, error } = await sb.from('orders').select('*').eq('paid', false).neq('status', 'cancelled').order('created_at');
   if (error) return toast(errMsg(error));
-  if (seenO) for (const o of data) if (!seenO.has(o.id)) say(`${tno(o.table_id)} สั่งอาหาร ${o.items.map(i => i.name + ' ' + i.qty).join(', ')}`);
+  if (seenO) for (const o of data) if (!seenO.has(o.id)) say(`${tno(o.table_id)} สั่งอาหาร ${o.items.map(i => i.name + ' จำนวน ' + i.qty).join(', ')}`);
   seenO = new Set(data.map(o => o.id));
   O = data; render('orders', 'tables');
 }
@@ -164,6 +184,15 @@ document.addEventListener('click', async e => {
   // past orders keep their own copy of name and price, so deleting a dish never changes old bills
   if (d.delitem) { if (!armed('m' + d.delitem)) return arm('m' + d.delitem, b); confirmKey = ''; if (await save(sb.from('menu_items').delete().eq('id', d.delitem), 'ลบเมนูแล้ว')) loadMenu(); return; }
   if (b.id === 'print') return print();
+  if (b.id === 'voiceTest') {
+    if (!audio) try { audio = new AudioContext(); } catch {}
+    if (!canSpeak) return toast('เครื่องนี้พูดไม่ได้');
+    say(voiceSample, true);
+    const th = thVoice();
+    if (!th) toast('เครื่องนี้ไม่มีเสียงภาษาไทย แนะนำเปิดหน้าร้านด้วย Microsoft Edge หรือ Chrome บนมือถือ Android');
+    else if (rank(th) < 4) toast('เสียงไทยของเครื่องนี้ไม่ค่อยชัด เปิดหน้าร้านด้วย Microsoft Edge จะได้เสียงที่ชัดกว่า');
+    return;
+  }
   if (b.id === 'voice') {
     voiceOn = !voiceOn; try { localStorage.setItem('voice', voiceOn ? 'on' : 'off'); } catch {}
     if (!audio) try { audio = new AudioContext(); } catch {}
