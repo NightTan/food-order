@@ -9,8 +9,8 @@ window.BRANCHES = {
   },
   nikom: {
     shopName: 'อึนซัง สาขานิคมพัฒนา', branch: 'สาขานิคมพัฒนา',
-    supabaseUrl: '',      // fill in after creating the second Supabase project
-    supabaseAnonKey: '',
+    supabaseUrl: 'https://pvqamcpshnxdxvxnmtmk.supabase.co',
+    supabaseAnonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB2cWFtY3BzaG54ZHh2eG5tdG1rIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc3NzEzNDAsImV4cCI6MjExMzM0NzM0MH0.Da0Ws_g7poD8XSdHw9VaPOhMMokECSmvxBhxPxXFxUk',
     promptpay: '0000000000'
   }
 };
