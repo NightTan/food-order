@@ -71,7 +71,9 @@ async function refresh() {
   if (error) { if (error.code === '28000') return block(error.message); return; }
   S.state = data; draw();
 }
-function block(msg) { $('app').hidden = true; $('gate').hidden = false; $('gateMsg').textContent = msg; }
+// a bad or replaced QR stops polling, so old QR codes don't keep hitting the database every 5 s
+let blocked = false;
+function block(msg) { blocked = true; $('app').hidden = true; $('gate').hidden = false; $('gateMsg').textContent = msg; }
 
 // every write goes through a server function that checks this table's QR token
 async function rpc(name, args, ok) {
@@ -132,8 +134,8 @@ async function start() {
   saveCart(); draw();
   await refresh();
   // shortcut: customers poll every 5 s instead of realtime (they cannot read tables directly); fine for one shop
-  setInterval(() => { if (!document.hidden) refresh(); }, 5000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+  setInterval(() => { if (!document.hidden && !blocked) refresh(); }, 5000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && !blocked) refresh(); });
 }
 start();
 }
