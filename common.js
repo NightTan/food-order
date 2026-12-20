@@ -1,5 +1,6 @@
 // shared by index.html (customer) and store.html (staff)
-const sb = supabase.createClient(CONFIG.supabaseUrl, CONFIG.supabaseAnonKey);
+// null while a branch has no Supabase project yet; each page shows a "not open yet" message then
+const sb = CONFIG.supabaseUrl ? supabase.createClient(CONFIG.supabaseUrl, CONFIG.supabaseAnonKey) : null;
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const baht = n => Number(n).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' บาท';

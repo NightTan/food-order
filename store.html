@@ -3,14 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>หน้าจอร้าน</title>
+<title>อึนซัง · หน้าจอร้าน</title>
+<link rel="icon" href="mark.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;600;700&family=Sarabun:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Mali:wght@400;600&family=Prompt:wght@400;600;700&family=Sarabun:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div class="gate" id="login" hidden>
-  <h1>หน้าจอร้าน</h1>
+  <img class="logo" src="logo.png" alt="อึนซัง Korean Restaurant">
+  <h1 id="loginTitle">หน้าจอร้าน</h1>
+  <div class="branches" id="branches" hidden></div>
   <form class="box form" id="loginForm">
     <label>อีเมลพนักงาน<input id="email" type="email" autocomplete="username" required></label>
     <label>รหัสผ่าน<input id="pw" type="password" autocomplete="current-password" required></label>
@@ -20,7 +23,7 @@
 </div>
 
 <div class="store" id="store" hidden>
-  <header><h1>หน้าจอร้าน</h1><span class="chip" id="live">กำลังเชื่อมต่อ…</span><button class="chip" id="voice" aria-pressed="true">เสียงพูด: เปิด</button><button class="chip" id="logout">ออกจากระบบ</button></header>
+  <header><img class="mark" src="mark.png" alt=""><h1 class="brand"><b>อึนซัง</b><small id="branchName"></small></h1><span class="chip" id="live">กำลังเชื่อมต่อ…</span><button class="chip" id="voice" aria-pressed="true">เสียงพูด: เปิด</button><button class="chip" id="logout">ออกจากระบบ</button></header>
   <div class="stabs" id="stabs"></div>
   <div id="sbody"></div>
 </div>
@@ -116,7 +119,7 @@ function render(...only) {
   const tabs = tabsDef();
   $('stabs').innerHTML = tabs.map(([k, l, n]) => `<button class="${sTab === k ? 'on' : ''}" data-stab="${k}">${l}${n ? `<span class="badge">${n}</span>` : ''}</button>`).join('');
   const waiting = tabs[0][2] + tabs[1][2];
-  document.title = (waiting ? `(${waiting}) ` : '') + 'หน้าจอร้าน';
+  document.title = (waiting ? `(${waiting}) ` : '') + 'ร้าน ' + CONFIG.shopName;
   if (only.length && !only.includes(sTab)) return;
   if (sTab === 'menu' && only.length && !only.includes('menu')) return;
   $('sbody').innerHTML = views[sTab]();
@@ -160,8 +163,8 @@ const views = {
     const base = new URL('./', location.href).href;
     return `<div class="pad noprint"><div class="box"><form class="line" id="addTable"><span class="n">เพิ่มโต๊ะ</span><input id="newTable" inputmode="numeric" pattern="[0-9]{1,3}" placeholder="เลขโต๊ะ" required style="width:110px"><button class="add">เพิ่ม</button><button type="button" class="add" id="print">พิมพ์ QR ทั้งหมด</button></form>
       <p class="note" style="padding:0 14px 12px">ติด QR ของแต่ละโต๊ะไว้บนโต๊ะ ลูกค้าสแกนแล้วสั่งได้เลย ถ้าสงสัยว่ามีคนเอา QR ออกไปใช้ข้างนอก กด "เปลี่ยนรหัส" แล้วพิมพ์ใหม่ (QR เก่าจะใช้ไม่ได้)</p></div></div>
-      <div class="qrs">${TB.map(t => { const url = `${base}?t=${encodeURIComponent(t.id)}&k=${encodeURIComponent(t.token)}`; let svg = ''; try { svg = qrSvg(url); } catch { svg = '<p>โหลดตัวสร้าง QR ไม่ได้</p>'; }
-        return `<div class="qrcard"><h3>โต๊ะ ${esc(t.id)}</h3>${svg}<p>${esc(CONFIG.shopName)} · สแกนเพื่อสั่งอาหาร</p><div class="tools"><a href="${esc(url)}" target="_blank" rel="noopener">เปิดดู</a><button data-rotate="${esc(t.id)}">${armed('r' + t.id) ? 'ยืนยันเปลี่ยนรหัส' : 'เปลี่ยนรหัส'}</button></div></div>`; }).join('')}</div>`;
+      <div class="qrs">${TB.map(t => { const url = `${base}?b=${BRANCH}&t=${encodeURIComponent(t.id)}&k=${encodeURIComponent(t.token)}`; let svg = ''; try { svg = qrSvg(url); } catch { svg = '<p>โหลดตัวสร้าง QR ไม่ได้</p>'; }
+        return `<div class="qrcard"><img src="mark.png" alt=""><h3>โต๊ะ ${esc(t.id)}</h3>${svg}<p>${esc(CONFIG.shopName)} · สแกนเพื่อสั่งอาหาร</p><div class="tools"><a href="${esc(url)}" target="_blank" rel="noopener">เปิดดู</a><button data-rotate="${esc(t.id)}">${armed('r' + t.id) ? 'ยืนยันเปลี่ยนรหัส' : 'เปลี่ยนรหัส'}</button></div></div>`; }).join('')}</div>`;
   },
   surveys() {
     if (!SV.length) return '<p class="empty">ยังไม่มีความเห็น</p>';
@@ -258,10 +261,19 @@ async function enter() {
   // safety net if a realtime message is missed
   setInterval(() => { if (!document.hidden) loadAll(); }, 30000);
 }
-sb.auth.onAuthStateChange((ev, session) => {
-  if (session) setTimeout(enter);  // don't call supabase inside the auth callback
-  else { $('login').hidden = false; $('store').hidden = true; }
-});
+if (!BRANCH || !sb) {
+  // no branch in the link (or it has no database yet): pick a branch first
+  $('login').hidden = false; $('loginForm').hidden = true; $('loginTitle').textContent = 'เลือกสาขา';
+  $('branches').hidden = false;
+  $('branches').innerHTML = Object.entries(BRANCHES).map(([k, v]) => v.supabaseUrl
+    ? `<a href="?b=${k}">${esc(v.branch)}</a>` : `<a class="off" aria-disabled="true">${esc(v.branch)} (ยังไม่เปิดระบบ)</a>`).join('');
+} else {
+  $('loginTitle').textContent = 'หน้าจอร้าน ' + CONFIG.branch; $('branchName').textContent = 'หน้าจอร้าน · ' + CONFIG.branch;
+  sb.auth.onAuthStateChange((ev, session) => {
+    if (session) setTimeout(enter);  // don't call supabase inside the auth callback
+    else { $('login').hidden = false; $('store').hidden = true; }
+  });
+}
 }
 </script>
 </body>

@@ -3,16 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>สั่งอาหาร</title>
+<title>อึนซัง · สั่งอาหาร</title>
+<link rel="icon" href="mark.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;600;700&family=Sarabun:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Mali:wght@400;600&family=Prompt:wght@400;600;700&family=Sarabun:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div class="gate" id="gate" hidden><h1>สแกน QR ที่โต๊ะเพื่อสั่งอาหาร</h1><p class="note" id="gateMsg">ลิงก์นี้ไม่มีเลขโต๊ะ กรุณาสแกน QR ที่ติดอยู่บนโต๊ะอีกครั้ง</p></div>
+<div class="gate" id="gate" hidden><img class="logo" src="logo.png" alt="อึนซัง Korean Restaurant"><h1>สแกน QR ที่โต๊ะเพื่อสั่งอาหาร</h1><p class="note" id="gateMsg">ลิงก์นี้ไม่มีเลขโต๊ะ กรุณาสแกน QR ที่ติดอยู่บนโต๊ะอีกครั้ง</p></div>
 
 <div class="app" id="app" hidden>
-  <header><h1 id="title">เมนูอาหาร</h1><span class="chip">โต๊ะ <b id="tno"></b></span></header>
+  <header><img class="mark" src="mark.png" alt=""><h1 class="brand"><b>อึนซัง</b><small id="branchName"></small></h1><span class="chip">โต๊ะ <b id="tno"></b></span></header>
   <main>
     <section class="view on" id="v-menu">
       <div class="search"><input id="q" type="search" placeholder="ค้นหาจากชื่อเมนู…" aria-label="ค้นหาเมนู"></div>
@@ -62,7 +63,7 @@ let cats = [], menu = [], byId = {}, busy = false, qrFor = '';
 let S = { tab: 'menu', cat: null, q: '', cart: {}, rates: {}, state: { orders: [], calls: [], bill_asked: false, paid_claim: false } };
 
 // cart survives a refresh on this phone; storage may be unavailable (private mode)
-const cartKey = 'cart-' + T;
+const cartKey = 'cart-' + (BRANCH || 'banchang') + '-' + T;
 try { S.cart = JSON.parse(localStorage.getItem(cartKey)) || {}; } catch {}
 const saveCart = () => { try { localStorage.setItem(cartKey, JSON.stringify(S.cart)); } catch {} };
 
@@ -73,7 +74,7 @@ const qtyCtl = (id, n) => n
   : `<button class="add" data-inc="${id}">หยิบใส่ตะกร้า</button>`;
 
 function draw() {
-  for (const [k, label] of tabs) { $('v-' + k).classList.toggle('on', S.tab === k); if (S.tab === k) $('title').textContent = label; }
+  for (const [k] of tabs) $('v-' + k).classList.toggle('on', S.tab === k);
   $('nav').innerHTML = tabs.map(([k, l, i]) => `<button class="tab${S.tab === k ? ' on' : ''}" data-tab="${k}" aria-current="${S.tab === k}">${ico[i]}${l}</button>`).join('');
 
   // menu
@@ -172,7 +173,8 @@ $('q').addEventListener('input', e => { S.q = e.target.value; draw(); });
 
 async function start() {
   if (!/^\d{1,3}$/.test(T || '') || !K) return block('ลิงก์นี้ไม่มีเลขโต๊ะ กรุณาสแกน QR ที่ติดอยู่บนโต๊ะอีกครั้ง');
-  $('app').hidden = false; $('tno').textContent = T; document.title = 'สั่งอาหาร · โต๊ะ ' + T;
+  if (!sb) return block(CONFIG.shopName + ' ยังไม่เปิดให้สั่งผ่าน QR กรุณาสั่งกับพนักงาน');
+  $('app').hidden = false; $('tno').textContent = T; $('branchName').textContent = CONFIG.branch; document.title = CONFIG.shopName + ' · โต๊ะ ' + T;
   draw();
   const [c, m] = await Promise.all([
     sb.from('categories').select('id,name').order('sort'),
