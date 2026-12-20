@@ -20,18 +20,22 @@ function plate(name) {
 const pic = m => m.image_url && String(m.image_url).startsWith('https://')
   ? `<img src="${esc(m.image_url)}" alt="" loading="lazy">` : plate(m.name);
 
-// Thai QR PromptPay payload (EMVCo). Phone -> 0066 + 9 digits; 13-digit id as is.
+// Thai QR PromptPay (EMVCo). We start from the shop's own QR text, so any account type works (phone, ID, e-wallet).
 function crc16(s) {
   let c = 0xFFFF;
   for (const ch of s) { c ^= ch.charCodeAt(0) << 8; for (let i = 0; i < 8; i++) c = c & 0x8000 ? (c << 1 ^ 0x1021) & 0xFFFF : c << 1 & 0xFFFF; }
   return c.toString(16).toUpperCase().padStart(4, '0');
 }
 console.assert(crc16('123456789') === '29B1', 'crc16 self-check failed');
-const tlv = (id, v) => id + String(v.length).padStart(2, '0') + v;
-function promptpay(id, amount) {
-  id = String(id).replace(/\D/g, '');
-  const acc = id.length >= 13 ? tlv('02', id) : tlv('01', ('0000000000000' + id.replace(/^0/, '66')).slice(-13));
-  const s = tlv('00', '01') + tlv('01', '12') + tlv('29', tlv('00', 'A000000677010111') + acc) + tlv('53', '764') + tlv('54', Number(amount).toFixed(2)) + tlv('58', 'TH') + '6304';
+// same account as the shop's QR, plus the bill amount (tag 54) and "one-time" mode (tag 01 = 12)
+function payQR(base, amount) {
+  base = String(base).trim();
+  if (!/^000201/.test(base) || crc16(base.slice(0, -4)) !== base.slice(-4)) throw new Error('PromptPay QR in config.js is not valid');
+  const t = {};
+  for (let i = 0; i < base.length;) { const id = base.slice(i, i + 2), n = +base.slice(i + 2, i + 4); t[id] = base.slice(i + 4, i + 4 + n); i += 4 + n; }
+  if (!String(t['29'] || t['30'] || '').includes('A000000677')) throw new Error('not a PromptPay QR');
+  delete t['63']; t['01'] = '12'; t['54'] = Number(amount).toFixed(2);
+  const s = Object.keys(t).sort().map(id => id + String(t[id].length).padStart(2, '0') + t[id]).join('') + '6304';
   return s + crc16(s);
 }
 function qrSvg(text) {
